@@ -5,6 +5,28 @@
 > This guide is organized around real workflows. Each scenario explains "who it's for, what it can do, how to use it, and what you get."
 >
 > Related docs: [Detailed feature guide](README-详细说明.md) · [Memory sync](docs/记忆同步.md) · [Changelog](docs/CHANGELOG.en.md) · [中文](README.md)
+>
+> **⚠️ This repository is a fork**: it fixes the startup crash under DSH 0.3.0-rc (Cordis 4): `cannot get property 'root' without inject`. See "Fork fix notes" below.
+
+---
+
+## Fork fix notes (DSH 0.3.0-rc / Cordis 4)
+
+**Symptom**: After installing the plugin, restarting DSH shows the plugin as failed with `cannot get property 'root' without inject`; memory, todo and skill tools are unavailable. Toggling the plugin off and on sometimes restores it temporarily, but the error returns on every DSH restart.
+
+**Root cause**: DSH 0.3.0 moved to Cordis 4, which removed `ctx.root`; the root context is exposed through `Symbol.for('cordis.root')`. The plugin's `lib/advisor/index.js:321` read `ctx.root` directly during initialization (`const root = ctx.get?.('root') ?? ctx.root`). On Cordis 4 that throws `cannot get property 'root' without inject`, causing the advisor setup and plugin startup to fail.
+
+**Fix** (commit `f3aa8f3`, based on upstream `44b6b3e`): one change in `lib/advisor/index.js` (+9 / -1). Resolve the root via `ctx.get?.('root') ?? ctx[Symbol.for('cordis.root')]`, with a `try/catch` fallback to `ctx.root` for older Cordis versions, then resolve the llm adapter via `root?.get?.('llm') ?? ctx.get('llm') ?? ctx.llm`. Verified with `node --check` and a DSH 0.3.0-rc.2 cold-boot test: the error is gone and the plugin loads; an unpatched control group reproduces the error.
+
+**Upstream status**: As of 2026-12-15, upstream `csyangwen/dsh-memory-evolve` `main` is still at `44b6b3e` (2026-10-29), and issues #112 / #113 / #118 / #119 report the same `ctx.root` failure with no fix merged. This fork maintains only this fix; switch back to upstream once it is fixed there.
+
+**Install this fork**:
+
+```sh
+dsh plugin --profile <your-profile> add github:kaloktang/dsh-memory-evolve#f3aa8f3cfb067a06a4a0603215cf1e89b62083fa
+```
+
+Fully quit and restart DSH after installation. Licensed under MIT, same as upstream.
 
 ---
 
@@ -13,9 +35,9 @@
 The plugin ships its own `cordis.patch.yml` (declared via `dsh.bundle.patch`), so after `dsh plugin add` the **host side registers automatically — no manual configuration needed**. Using the web profile as an example, two steps:
 
 ```sh
-# 1. Install into the profile (use link: for a local directory; git/registry
-#    package addresses also work)
-dsh plugin --profile web add github:csyangwen/dsh-memory-evolve
+# 1. Install into the profile (this fork; use link: for a local directory;
+#    git/registry package addresses also work)
+dsh plugin --profile web add github:kaloktang/dsh-memory-evolve
 
 # 2. Restart dsh web — done
 ```

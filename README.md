@@ -5,6 +5,29 @@
 > 本指南按真实工作流组织，每个场景讲「适合谁、能做什么、怎么用、会得到什么」。
 >
 > 相关文档：[详细功能说明](README-详细说明.md) · [记忆同步](docs/记忆同步.md) · [更新日志](docs/CHANGELOG.md) · [English](README.en.md)
+>
+> **⚠️ 本仓库是 fork**：修复了 DSH 0.3.0-rc（Cordis 4）下的启动崩溃 `cannot get property 'root' without inject`，详见下方「本 fork 修复说明」。
+
+---
+
+## 本 fork 修复说明（DSH 0.3.0-rc / Cordis 4）
+
+**现象**：安装本插件后，重启 DSH 时插件页显示「异常 / `cannot get property 'root' without inject`」，记忆、待办、技能等工具不可用；手动把插件关掉再打开有时能临时恢复，但每次重启 DSH 都会复发。
+
+**根因**：DSH 0.3.0 升级到 Cordis 4 后移除了 `ctx.root`（根上下文改为由 `Symbol.for('cordis.root')` 暴露）。本插件 `lib/advisor/index.js:321` 原代码在初始化时直接读取 `ctx.root`（`const root = ctx.get?.('root') ?? ctx.root`），在 Cordis 4 下抛出 `cannot get property 'root' without inject`，导致 advisor 装配失败、整个插件启动失败。
+
+**修复**（commit `f3aa8f3`，基于上游 `44b6b3e`）：只改 `lib/advisor/index.js` 一处（+9 / -1）。优先使用 `ctx.get?.('root') ?? ctx[Symbol.for('cordis.root')]` 取根上下文，旧版 Cordis 仍回退 `ctx.root`（`try/catch` 兜底），再用 `root?.get?.('llm') ?? ctx.get('llm') ?? ctx.llm` 获取 llm 适配器。已用 `node --check` 校验，并在 DSH 0.3.0-rc.2 冷启动下验证不再出现该报错、插件可正常加载；未打补丁的对照组可稳定复现原报错。
+
+**上游状态**：截至 2026-12-15，上游 `csyangwen/dsh-memory-evolve` 的 `main` 仍停在 `44b6b3e`（2026-10-29），issue #112 / #113 / #118 / #119 也报告了同一 `ctx.root` 问题且未见修复。本 fork 只维护这一处必要修复；待上游合并修复后建议切回上游版本。
+
+**安装本 fork**：
+
+```sh
+# 本 fork（main）；建议在生产环境钉住具体 commit
+dsh plugin --profile <你的 profile> add github:kaloktang/dsh-memory-evolve#f3aa8f3cfb067a06a4a0603215cf1e89b62083fa
+```
+
+安装后需**完全退出并重新启动 DSH** 才会加载新版本。本 fork 与上游一样采用 MIT 许可。
 
 ---
 
@@ -13,8 +36,8 @@
 插件包内自带 `cordis.patch.yml`（`dsh.bundle.patch` 声明），`dsh plugin add` 安装后 **host 端自动注册，无需任何手动配置**。以 web profile 为例，两步装好：
 
 ```sh
-# 1. 安装到 profile（本地目录用 link:，也可用 git/registry 包地址）
-dsh plugin --profile web add github:csyangwen/dsh-memory-evolve
+# 1. 安装到 profile（本 fork；本地目录用 link:，也可用 git/registry 包地址）
+dsh plugin --profile web add github:kaloktang/dsh-memory-evolve
 
 # 2. 重启 dsh web 即生效
 ```
@@ -316,4 +339,3 @@ bash ~/shell/dsh-memory-evolve-release.sh v26081302 -m "发布说明：……"
 3. **内外有别、协作互补**：内部会话负责需要上下文的活，外部代理负责一次性重活，记忆、房间、提示词把它们串成一条流水线。
 
 ---
-

@@ -8,6 +8,14 @@
 >
 > **📜 版本变更记录**：[docs/CHANGELOG.md](docs/CHANGELOG.md) —— 全部提交的中文更新日志。
 
+## 本 fork 修复说明（DSH 0.3.0-rc / Cordis 4）
+
+本仓库是 [csyangwen/dsh-memory-evolve](https://github.com/csyangwen/dsh-memory-evolve) 的 fork，基于上游 `44b6b3e`，只做了一处必要修复（commit `f3aa8f3`）：
+
+- **问题**：DSH 0.3.0-rc 升级至 Cordis 4 后移除了 `ctx.root`，`lib/advisor/index.js:321` 的 `ctx.get?.('root') ?? ctx.root` 在启动时抛出 `cannot get property 'root' without inject`，插件显示异常、无法加载。
+- **修复**：改用 `ctx.get?.('root') ?? ctx[Symbol.for('cordis.root')]` 获取根上下文（旧版 Cordis 回退 `ctx.root`），再取 llm 适配器。已在 DSH 0.3.0-rc.2 冷启动验证通过。
+- **更多细节与安装命令**：见 [README.md](README.md) 的「本 fork 修复说明」章节。
+
 ## 这个插件是做什么的（30 秒了解）
 
 **memory_evolve 是「记忆与自我进化」能力集合**：让 AI 把对话沉淀为长期记忆、待办和技能——**越用越懂你，跨会话不丢上下文**。

@@ -4,6 +4,12 @@
 
 > [English](CHANGELOG.en.md)
 
+## 2026-12-15
+
+### 修复
+
+- **Cordis 4（DSH 0.3.0-rc）下启动失败：`cannot get property 'root' without inject`（阻塞级，上游 issue #112 / #113 / #118 / #119）**：DSH 0.3.0 升级到 Cordis 4 后移除了 `ctx.root`，根上下文改由 `Symbol.for('cordis.root')` 暴露；`lib/advisor/index.js:321` 原代码 `const root = ctx.get?.('root') ?? ctx.root` 在 `installAdvisor` 装配时直接抛错，导致整个插件 apply 失败（重启 DSH 后稳定复现，热关闭再开启偶可临时恢复）。本 fork 修复：优先 `ctx.get?.('root') ?? ctx[Symbol.for('cordis.root')]`，旧宿主 `try/catch` 回退 `ctx.root`，再取 `root?.get?.('llm') ?? ctx.get('llm') ?? ctx.llm`；仅改 `lib/advisor/index.js` 一处（+9 / -1，commit `f3aa8f3`）。验证：`node --check` 通过；隔离 profile 使用 DSH 0.3.0-rc.2 冷启动，打补丁版无该报错且插件正常加载，未打补丁对照组复现原报错。
+
 ## 2026-10-29
 
 ### 修复

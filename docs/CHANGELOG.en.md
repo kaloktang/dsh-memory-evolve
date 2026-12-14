@@ -4,6 +4,12 @@ All version changes for this repository, in reverse chronological order.
 
 > [中文](CHANGELOG.md)
 
+## 2026-12-15
+
+### Fixed
+
+- **Startup failure under Cordis 4 (DSH 0.3.0-rc): `cannot get property 'root' without inject` (blocking; upstream issues #112 / #113 / #118 / #119)**: DSH 0.3.0 upgraded to Cordis 4, which removed `ctx.root` and exposes the root context via `Symbol.for('cordis.root')`. The original `const root = ctx.get?.('root') ?? ctx.root` at `lib/advisor/index.js:321` threw during `installAdvisor`, failing the plugin's `apply` (reproducible on every DSH restart; a hot toggle sometimes restored it temporarily). Fork fix: resolve `ctx.get?.('root') ?? ctx[Symbol.for('cordis.root')]`, fall back to `ctx.root` inside `try/catch` for older hosts, then resolve the llm adapter via `root?.get?.('llm') ?? ctx.get('llm') ?? ctx.llm`. Only `lib/advisor/index.js` changes (+9 / -1, commit `f3aa8f3`). Verification: `node --check` passes; an isolated DSH 0.3.0-rc.2 profile cold-boots without the error and loads the plugin, while an unpatched control reproduces it.
+
 ## 2026-09-28
 
 ### Fixed
